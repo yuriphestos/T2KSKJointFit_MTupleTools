@@ -90,7 +90,7 @@ int splitMC_AddFFF(TString Period = "sk4") {
   TFile* outFile;
   for (int sample=0;sample<nSamples;sample++) {
     for (int channel=0;channel<nChannels;channel++) {
-      outFile = new TFile(Form("./SplitMC/"+Period+Form("_fcmc_tau_pcmc_ummc_fQv4r0_sf_minituple_500yr_Sample%i_Channel%i.root",sample+1,channel+1),"RECREATE");
+      outFile = new TFile("./SplitMC/"+Period+Form("_fcmc_tau_pcmc_ummc_fQv4r0_sf_minituple_500yr_Sample%i_Channel%i.root",sample+1,channel+1),"RECREATE");
       FileList.push_back(outFile);
       outTree = (TTree*)inTree->CloneTree(0);
       TreeList.push_back(outTree);
