@@ -1,6 +1,6 @@
 #include <vector>
 
-const int ATMPDEventType_Offset = 400;
+int ATMPDEventType_Offset = 400; // set from the input in splitMC_AddFFF(): 400 for SK4, 500 for SK5
 
 double returnFFF(float FluxForFlavor[2],int fluxFlavor,int detFlavor) {
   if (fluxFlavor*detFlavor<0) {
@@ -42,8 +42,8 @@ double returnFFF(float FluxForFlavor[2],int fluxFlavor,int detFlavor) {
   
 }
 
-int splitMC_AddFFF() {
-  TString FileName = "./FullMC/sk4_fcmc_tau_pcmc_ummc_fQv4r0_sf_minituple_500yr.root";
+int splitMC_AddFFF(TString Period = "sk4") {
+  TString FileName = "./FullMC/"+Period+"_fcmc_tau_pcmc_ummc_fQv4r0_sf_minituple_500yr.root";
   TFile* inMC = new TFile(FileName);
   TTree* inTree = (TTree*)inMC->Get("atm_minituple");
 
@@ -57,6 +57,10 @@ int splitMC_AddFFF() {
   inTree->SetBranchAddress("FluxForFlavor",&FluxForFlavor);
 
   TBranch* FFF_Branch = (TBranch*)inTree->Branch("FFF",&FFF);
+  
+  // ATMPDEventType is 401 to 419 for SK4 and 501 to 519 for SK5: the offset is the hundreds of the largest type
+  ATMPDEventType_Offset = 100*(int(inTree->GetMaximum("ATMPDEventType"))/100);
+  std::cout << "ATMPDEventType offset:" << ATMPDEventType_Offset << std::endl;
   
   int nSamples = 19;
   int nChannels = 12;
@@ -86,7 +90,7 @@ int splitMC_AddFFF() {
   TFile* outFile;
   for (int sample=0;sample<nSamples;sample++) {
     for (int channel=0;channel<nChannels;channel++) {
-      outFile = new TFile(Form("./SplitMC/sk4_fcmc_tau_pcmc_ummc_fQv4r0_sf_minituple_500yr_Sample%i_Channel%i.root",sample+1,channel+1),"RECREATE");
+      outFile = new TFile(Form("./SplitMC/"+Period+Form("_fcmc_tau_pcmc_ummc_fQv4r0_sf_minituple_500yr_Sample%i_Channel%i.root",sample+1,channel+1),"RECREATE");
       FileList.push_back(outFile);
       outTree = (TTree*)inTree->CloneTree(0);
       TreeList.push_back(outTree);
@@ -104,7 +108,9 @@ int splitMC_AddFFF() {
   int index;
   for (int entry=0;entry<nEntries;entry++) {
     inTree->GetEntry(entry);
-    if (ATMPDEventType==-1) {
+    //if (ATMPDEventType==-1) {
+    // -1: the event is in no sample. Above 419 (SK4) or 519 (SK5): types of the unified files that are not analysis samples
+    if (ATMPDEventType==-1 || ATMPDEventType>ATMPDEventType_Offset+nSamples) {
       continue;
     }
 
@@ -145,8 +151,10 @@ int splitMC_AddFFF() {
     }
 
     index = (ATMPDEventType-1-ATMPDEventType_Offset)*nChannels+(channel-1);
-    if (index>MaxIndex) {
+    //if (index>MaxIndex) {
+    if (index<0 || index>=MaxIndex) {
       std::cout << "Something's gone wrong with index:" << index << std::endl;
+            return 1;
     }
     //std::cout << "Entry: " << entry << " | Sample: " << ATMPDEventType << " | Channel: " << channel << " | index: " << index << std::endl;
     FFF = returnFFF(FluxForFlavor,fluxFlavor,detFlavor);
@@ -187,8 +195,10 @@ int splitMC_AddFFF() {
     }
 
     index = (ATMPDEventType-1-ATMPDEventType_Offset)*nChannels+(channel-1);
-    if (index>MaxIndex) {
+    //if (index>MaxIndex) {
+    if (index<0 || index>=MaxIndex) {
       std::cout << "Something's gone wrong with index:" << index << std::endl;
+            return 1;
     }
     //std::cout << "Entry: " << entry << " | Sample: " << ATMPDEventType << " | Channel: " << channel << " | index: " << index << std::endl;
     FFF = returnFFF(FluxForFlavor,fluxFlavor,detFlavor);

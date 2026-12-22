@@ -31,6 +31,11 @@ int AddWeightToMTuple(TString MTupleFileName, TString MTupleTreeName, TString MT
     throw;
   }
 
+  if (MTupleTree->GetBranch(MTupleBranchName.Data())) {
+    std::cout << "Error: " << MTupleBranchName << " is already in " << MTupleFileName << ". Not adding it twice. Exitting" << std::endl;
+    throw;
+  }
+
   std::cout << "Entries: -----------------" << std::endl;
   std::cout << "MTuple  = " << std::setw(10) << MTupleTree->GetEntries() << std::endl;
   std::cout << "Weights = " << std::setw(10) << WeightTree->GetEntries() << std::endl;
@@ -68,6 +73,32 @@ int AddWeightToMTuple(TString MTupleFileName, TString MTupleTreeName, TString MT
 
 }
 
+int GetNumberOfWeights(TString WeightFileName, TString WeightTreeName, TString WeightBranchName)
+{
+  TFile *WeightFile = new TFile(WeightFileName.Data(),"READ");
+  if (WeightFile->IsZombie()) {
+    std::cout << "Weight File not found. Given:" << WeightFileName << std::endl;
+    throw;
+  }
+
+  TTree *WeightTree = (TTree*)WeightFile->Get(WeightTreeName.Data());
+  if (!WeightTree) {
+    std::cout << "Weight Tree not found. Given:" << WeightTreeName << std::endl;
+    throw;
+  }
+
+  TLeaf *WeightLeaf = WeightTree->GetLeaf(WeightBranchName.Data());
+  if (!WeightLeaf) {
+    std::cout << "Weight Branch not found. Given:" << WeightBranchName << std::endl;
+    throw;
+  }
+
+  int nWeights = WeightLeaf->GetLen();
+  WeightFile->Close();
+
+  return nWeights;
+}
+
 void AddAtmpdFriendWeightsToMTuple(TString WeightFileName, TString MTupleFileName) {
 
   TString MTupleTreeName = "atm_minituple";
@@ -98,11 +129,39 @@ void AddAtmpdFriendWeightsToMTuple(TString WeightFileName, TString MTupleFileNam
   *       12 * PC_stop_through_separation_bar *
   *       13 * PC_stop_through_separation_bot *
   *       14 *                  dis_q2_high_W *
-  *       15 *                   dis_had_mult *
-  *       16 *               dis_q2_vec_low_W *
-  *       17 *               dis_q2_axi_low_W *
-  *       18 *                fcstopmu_bg_sub *
+  *       15 *                  theta13_error *
+  *       16 *                   solDm2_error *
+  *       17 *                  theta12_error *
+  *       18 *                  t2k_m23_error *
+  *       19 *                  t2k_s23_error *
+  *       20 *            matter_effect_error *
+  *       21 *                   dis_had_mult *
+  *       22 *               dis_q2_vec_low_W *
+  *       23 *               dis_q2_axi_low_W *
+  *       24 *                fcstopmu_bg_sub *
+  *       25 *               nue_cc1pi_genmom *
   */
+
+  int nWeights = GetNumberOfWeights(WeightDir+WeightFileName,WeightTreeName,WeightBranchName);
+  std::cout << WeightBranchName << " has " << nWeights << " values per event" << std::endl;
+
+  int Index_dis_had_mult, Index_dis_q2_vec_low_W, Index_dis_q2_axi_low_W, Index_fcstopmu_bg_sub;
+  if (nWeights==19) {
+    Index_dis_had_mult = 15;
+    Index_dis_q2_vec_low_W = 16;
+    Index_dis_q2_axi_low_W = 17;
+    Index_fcstopmu_bg_sub = 18;
+  }
+  else if (nWeights==26) {
+    Index_dis_had_mult = 21;
+    Index_dis_q2_vec_low_W = 22;
+    Index_dis_q2_axi_low_W = 23;
+    Index_fcstopmu_bg_sub = 24;
+  }
+  else {
+    std::cout << "Unknown layout of " << WeightBranchName << ": " << nWeights << " values per event. Known layouts have 19 or 26. Exitting" << std::endl;
+    throw;
+  }
 
   std::vector<int> IndiciesToCopy_1(5);
   IndiciesToCopy_1[0] = 0; //k_pi_ratio
@@ -112,7 +171,7 @@ void AddAtmpdFriendWeightsToMTuple(TString WeightFileName, TString MTupleFileNam
   IndiciesToCopy_1[4] = 3; //Relative_norm_PC_UpStop  
 
   MTupleBranchName = "wgts_AtmFluxWeights";
-  AddWeightToMTuple(MTupleDir+MTupleFileName,MTupleTreeName,MTupleBranchName,WeightDir+WeightFileName,WeightTreeName,WeightBranchName,19,IndiciesToCopy_1);
+  AddWeightToMTuple(MTupleDir+MTupleFileName,MTupleTreeName,MTupleBranchName,WeightDir+WeightFileName,WeightTreeName,WeightBranchName,nWeights,IndiciesToCopy_1);
 
   std::vector<int> IndiciesToCopy_2(10);
   IndiciesToCopy_2[0] = 4; //Upstop_Thru_Separation
@@ -124,58 +183,31 @@ void AddAtmpdFriendWeightsToMTuple(TString WeightFileName, TString MTupleFileNam
   IndiciesToCopy_2[6] = 11; //Showering_NonShowering_Separation
   IndiciesToCopy_2[7] = 12; //PC_Stop_Thru_Separation_Bar
   IndiciesToCopy_2[8] = 13; //PC_Stop_Thru_Separation_NuBar
-  IndiciesToCopy_2[9] = 18; //fcstopmu_bg_sub
+  IndiciesToCopy_2[9] = Index_fcstopmu_bg_sub; //fcstopmu_bg_sub
 
   MTupleBranchName = "wgts_SKCalibWeights";
-  AddWeightToMTuple(MTupleDir+MTupleFileName,MTupleTreeName,MTupleBranchName,WeightDir+WeightFileName,WeightTreeName,WeightBranchName,19,IndiciesToCopy_2);
+  AddWeightToMTuple(MTupleDir+MTupleFileName,MTupleTreeName,MTupleBranchName,WeightDir+WeightFileName,WeightTreeName,WeightBranchName,nWeights,IndiciesToCopy_2);
 
   std::vector<int> IndiciesToCopy_3(4);
   IndiciesToCopy_3[0] = 14; //dis_q2_high_W
-  IndiciesToCopy_3[1] = 15; //dis_had_mult
-  IndiciesToCopy_3[2] = 16; //dis_q2_vec_low_W
-  IndiciesToCopy_3[3] = 17; //dis_q2_axi_low_W
+  IndiciesToCopy_3[1] = Index_dis_had_mult; //dis_had_mult
+  IndiciesToCopy_3[2] = Index_dis_q2_vec_low_W; //dis_q2_vec_low_W
+  IndiciesToCopy_3[3] = Index_dis_q2_axi_low_W; //dis_q2_axi_low_W
 
   MTupleBranchName = "wgts_ATMPDXsecWeights";
-  AddWeightToMTuple(MTupleDir+MTupleFileName,MTupleTreeName,MTupleBranchName,WeightDir+WeightFileName,WeightTreeName,WeightBranchName,19,IndiciesToCopy_3);
+  AddWeightToMTuple(MTupleDir+MTupleFileName,MTupleTreeName,MTupleBranchName,WeightDir+WeightFileName,WeightTreeName,WeightBranchName,nWeights,IndiciesToCopy_3);
   
 }
 
-void AddAtmpdFriendWeights() {
+void AddAtmpdFriendWeights(TString Period = "sk4") {
   std::vector<TString> WeightFileNames;
   std::vector<TString> MTupleFileNames;
 
-  WeightFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_01.sysfriend.root");
-  MTupleFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_01.root");
-
-  WeightFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_02.sysfriend.root");
-  MTupleFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_02.root");
-
-  WeightFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_03.sysfriend.root");
-  MTupleFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_03.root");
-
-  WeightFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_04.sysfriend.root");
-  MTupleFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_04.root");
-
-  WeightFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_05.sysfriend.root");
-  MTupleFileNames.push_back("sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_05.root");
-
-  WeightFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.01.sysfriend.root");
-  MTupleFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.01.root");
-
-  WeightFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.02.sysfriend.root");
-  MTupleFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.02.root");
-
-  WeightFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.03.sysfriend.root");
-  MTupleFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.03.root");
-
-  WeightFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.04.sysfriend.root");
-  MTupleFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.04.root");
-
-  WeightFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.05.sysfriend.root");
-  MTupleFileNames.push_back("sk4_ummc_fQv4r0_sf_minituple_100yr.05.root");
-
-  WeightFileNames.push_back("sk4_pcmc_fQv4r0_sf_minituple_500yr.sysfriend.root");
-  MTupleFileNames.push_back("sk4_pcmc_fQv4r0_sf_minituple_500yr.root");
+  // The five FC files of the unified selection. Period: "sk4" or "sk5"
+  for (int iFile=1;iFile<=5;iFile++) {
+    WeightFileNames.push_back(Period+Form("_fcmc_tau_fQv4r0_sf_minituple_100yr_%02i_unified.sysfriend.root",iFile));
+    MTupleFileNames.push_back(Period+Form("_fcmc_combined_fitQunv4r0c_20261127_unified_%i.root",iFile));
+  }
 
   if (WeightFileNames.size() != MTupleFileNames.size()) {
     std::cerr << "Mismatch in WeightFileNames and MTupleFileNames!" << std::endl;

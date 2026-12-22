@@ -119,6 +119,47 @@ This script takes a while. The final number of MC entries will be larger than th
 
 If everything went well, you should have a set of 228 (19*12) files within T2KSKJointFit_MTupleTools/SKSamples/SplitMC which are now in the MaCh3 expected file format. They can be sym-linked into MaCh3 and should run without problem.
 
+*** SKSamples with the unified selection (files of 20261202)
+
+The macros in SKSamples are set for the FC files of the unified selection since December 2026. For the files of the old selection (FC, PC and Up-mu) use the macros of commit 81b6b98.
+
+The input files are on nextcloud in /T2KSK/atm_minituples/NEUT564:
+
+- SK4_Unified_20261202 and SK5_Unified_20261202: five files per period, sk4_fcmc_combined_fitQunv4r0c_20261127_unified_1.root to _5.root (sk5_ for SK5)
+- SystematicFriends/Unified_20261202_withCC1PiCollinearity: their friend files, sk4_fcmc_tau_fQv4r0_sf_minituple_100yr_01_unified.sysfriend.root to _05_ (sk5_ for SK5)
+
+The steps are the ones above. Every step takes the period, sk4 or sk5. Without it the period is sk4. In FullMC:
+
+```
+$ root -b -q 'AddAtmpdFriendWeights.cxx("sk5")'
+$ sh HaddMC_500yr.sh sk5
+```
+
+The MAQEh weights were not made for these files. Then in SKSamples:
+
+```
+$ root -b -q 'splitMC_AddFFF.C("sk5")'
+$ bash AddInfoToMTuples.sh 8
+```
+
+What is different from the old files:
+
+- The friend files hold 26 values per event instead of 19. AddAtmpdFriendWeights.cxx reads the number and takes dis_had_mult, dis_q2_vec_low_W, dis_q2_axi_low_W and fcstopmu_bg_sub from rows 21 to 24 (26 values) or from rows 15 to 18 (19 values). Rows 15 to 20 and row 25 of the new files are not copied.
+- The files hold events with an ATMPDEventType above 419 (SK4) or 519 (SK5). These are not analysis samples, and splitMC_AddFFF.C does not write them.
+- SplitMC still gets 228 files. The 13 FC samples hold events, which makes 156 files.
+
+AddInfoToMTuples.sh is a step that was not written down here before. It runs add_info_to_mtuples of OAGenWeightsApps on every file of SplitMC and writes the results to SplitMC_addinfo. This adds the branches DeltaPForEmiss0 and isSRC, which MaCh3 reads, so the files for MaCh3 are the ones in SplitMC_addinfo. The number is how many files run at a time. OAGenWeightsApps has to be at commit c1608fd or later: with tag 24.12 the output of a long file repeats one event.
+
+add_info_to_mtuples and SKGenWeights stop on one Up-mu event of the old files: Sample18, Channel8 and Channel11 in SK4, Channel2 and Channel5 in SK5. The message comes from T2KGEANTUtils.cxx of T2KReWeight. flag_cx_records.C and restore_flags.C are a way around it:
+
+```
+$ root -l -b -q 'flag_cx_records.C("SplitMC/<file>","Sample18_flagged/<file>")'
+$ add_info_to_mtuples -s Sample18_flagged/<file> -o Sample18_raw/<file>
+$ root -l -b -q 'restore_flags.C("SplitMC/<file>","Sample18_raw/<file>","Sample18_final/<file>")'
+```
+
+Sample18_final/<file> is the MTuple for MaCh3. Sample18_raw/<file> is the input for SKGenWeights.
+
 *** T2KSamples
 
 To build the beam mtuples, the working directory should be T2KSKJointFit_MTupleTools/T2KSamples.
